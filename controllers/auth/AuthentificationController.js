@@ -2,8 +2,16 @@ const bcrypt = require("bcrypt");
 const crypto = require("crypto");
 const { Op } = require("sequelize");
 const QRCode = require("qrcode");
-const { generateSecret: generateTotpSecret, verifyCode: verifyTotpCode, generateURI: generateTotpURI } = require("../../services/auth/totpService");
-const { createToken, createMfaToken, verifyToken } = require("../../services/auth/tokenService");
+const {
+  generateSecret: generateTotpSecret,
+  verifyCode: verifyTotpCode,
+  generateURI: generateTotpURI,
+} = require("../../services/auth/totpService");
+const {
+  createToken,
+  createMfaToken,
+  verifyToken,
+} = require("../../services/auth/tokenService");
 const {
   setAuthCookie,
   clearAuthCookie,
@@ -13,7 +21,10 @@ const {
 } = require("../../services/auth/authCookie");
 const { User, Session, Cart } = require("../../models"); // Importiere das User-Modell
 const { createHash, encrypt } = require("../../services/encryption");
-const { sendOtpEmail, sendPasswordResetEmail } = require("../../services/mailService");
+const {
+  sendOtpEmail,
+  sendPasswordResetEmail,
+} = require("../../services/mailService");
 const {
   authentificateWithCantamen,
   collectUserDataFromCantamen,
@@ -54,14 +65,18 @@ async function findUsableCode(CodeModel, emailHash, code) {
   return match;
 }
 const { logSecurityEvent } = require("../../services/audit/securityAudit");
-const { scheduleForCart, attachUserToCartJobs } = require("../../services/followup/followupService");
+const {
+  scheduleForCart,
+  attachUserToCartJobs,
+} = require("../../services/followup/followupService");
 
 function extractIsoDate(value) {
   if (!value) return null;
-  const match = String(value).trim().match(/^(\d{4}-\d{2}-\d{2})/);
+  const match = String(value)
+    .trim()
+    .match(/^(\d{4}-\d{2}-\d{2})/);
   return match ? match[1] : null;
 }
-
 
 exports.registerUser = async (req, res) => {
   const { firstName, lastName, email, phone, password } = req.body;
@@ -159,9 +174,11 @@ exports.requestOtp = async (req, res) => {
 
 exports.verifyOtp = async (req, res) => {
   const emailRaw = req.body.email;
-  const code = typeof req.body.code === "string" ? req.body.code.trim() : req.body.code;
+  const code =
+    typeof req.body.code === "string" ? req.body.code.trim() : req.body.code;
   const invalidCodeResponse = {
-    message: "Der Code ist ungültig oder abgelaufen. Bitte fordere einen neuen Code an.",
+    message:
+      "Der Code ist ungültig oder abgelaufen. Bitte fordere einen neuen Code an.",
   };
 
   // Nur Strings zulassen: ein Array als `code` wuerde zu `IN (...)` und erlaubt Brute-Force.
@@ -171,7 +188,11 @@ exports.verifyOtp = async (req, res) => {
 
   try {
     const emailHash = createHash(emailRaw);
-    const verification = await findUsableCode(VerificationCode, emailHash, code);
+    const verification = await findUsableCode(
+      VerificationCode,
+      emailHash,
+      code,
+    );
     if (!verification) {
       return res.status(400).json(invalidCodeResponse);
     }
@@ -365,7 +386,9 @@ exports.requestPasswordReset = async (req, res) => {
   const { email } = req.body;
 
   if (!isNonEmptyString(email)) {
-    return res.json({ message: "If the email exists, a reset code has been sent" });
+    return res.json({
+      message: "If the email exists, a reset code has been sent",
+    });
   }
 
   try {
@@ -377,7 +400,9 @@ exports.requestPasswordReset = async (req, res) => {
     // Always return success to prevent email enumeration.
     // Passwoerter gibt es nur fuer CRM-Mitarbeiter.
     if (!user || !isPrivilegedRole(user.role)) {
-      return res.json({ message: "If the email exists, a reset code has been sent" });
+      return res.json({
+        message: "If the email exists, a reset code has been sent",
+      });
     }
 
     const code = crypto.randomInt(100000, 1000000).toString();
@@ -400,14 +425,17 @@ exports.requestPasswordReset = async (req, res) => {
 
 exports.resetPassword = async (req, res) => {
   const { email, newPassword } = req.body;
-  const code = typeof req.body.code === "string" ? req.body.code.trim() : req.body.code;
+  const code =
+    typeof req.body.code === "string" ? req.body.code.trim() : req.body.code;
 
   // Nur Strings zulassen: ein Array als `code` wuerde zu `IN (...)` und erlaubt Brute-Force.
   if (!isNonEmptyString(email) || !isSixDigitCode(code)) {
     return res.status(400).json({ message: "Invalid or expired reset code" });
   }
   if (!isValidNewPassword(newPassword)) {
-    return res.status(400).json({ message: "Password must be at least 8 characters" });
+    return res
+      .status(400)
+      .json({ message: "Password must be at least 8 characters" });
   }
 
   try {
@@ -455,7 +483,7 @@ exports.setupMfa = async (req, res) => {
     const otpauthUrl = generateTotpURI(
       user.email || `user-${user.id}`,
       "Grüne Flotte CRM",
-      secret
+      secret,
     );
 
     // Store the secret temporarily (not yet verified)
@@ -515,7 +543,12 @@ exports.verifyMfaLogin = async (req, res) => {
     }
 
     const user = await User.scope("withPassword").findByPk(decoded.userId);
-    if (!user || !isPrivilegedRole(user.role) || !user.mfaEnabled || !user.mfaSecret) {
+    if (
+      !user ||
+      !isPrivilegedRole(user.role) ||
+      !user.mfaEnabled ||
+      !user.mfaSecret
+    ) {
       logSecurityEvent({
         req,
         action: "verify_mfa_login",
@@ -663,9 +696,7 @@ exports.cantamenAuth = async (req, res) => {
 
     const authData = await authentificateWithCantamen(email, password);
     const { userData, sepaMandate, sepaMandateReference, sepaAccount } =
-      await collectUserDataFromCantamen(
-      authData.id
-    );
+      await collectUserDataFromCantamen(authData.id);
 
     const isCompanyCustomer = userData.gender === "COMPANY";
     const phone = isCompanyCustomer
@@ -679,8 +710,6 @@ exports.cantamenAuth = async (req, res) => {
     });
 
     if (!user) {
-      // Kein passwordHash: Kunden melden sich nicht an, das Cantamen-Passwort
-      // wird nur fuer die Anmeldung bei Cantamen verwendet und nicht gespeichert.
       user = await User.create({
         firstName: userData.prename,
         lastName: userData.name,
@@ -715,7 +744,10 @@ exports.cantamenAuth = async (req, res) => {
     try {
       await scheduleForCart(cartRow.id);
     } catch (scheduleError) {
-      console.error("Follow-up scheduling failed after Cantamen auth:", scheduleError);
+      console.error(
+        "Follow-up scheduling failed after Cantamen auth:",
+        scheduleError,
+      );
     }
 
     logSecurityEvent({
@@ -736,6 +768,7 @@ exports.cantamenAuth = async (req, res) => {
         phone: user.phone,
         role: user.role,
         gender: userData.gender,
+        customerId: userData.customerNumber ?? null,
         customerType: isCompanyCustomer ? "business" : "private",
         companyName: isCompanyCustomer ? userData.prename : null,
         birthday: extractIsoDate(userData.birthDate),
